@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.conf import settings
 from django.conf.urls.static import static
 from django.views.decorators.cache import cache_control
@@ -11,13 +11,18 @@ import json
 # Android App Links (Zoiko Broadband app, com.zoikobroadband.app): lets email-verification
 # links (/api/accounts/verify/...) open in the app. Must be served with HTTP 200,
 # Content-Type application/json and no redirect. Fingerprints live in core/assetlinks.json.
-_ASSETLINKS = json.loads((Path(__file__).resolve().parent / "assetlinks.json").read_text(encoding="utf-8"))
+# Read per request, so a missing or broken file gives a 404 here instead of stopping the API.
+_ASSETLINKS_FILE = Path(__file__).resolve().parent / "assetlinks.json"
 
 
 @require_GET
 @cache_control(public=True, max_age=3600)
 def assetlinks(request):
-    return JsonResponse(_ASSETLINKS, safe=False)
+    try:
+        data = json.loads(_ASSETLINKS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Http404("assetlinks.json not configured")
+    return JsonResponse(data, safe=False)
 
 
 def home(request):
